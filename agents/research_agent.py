@@ -1,57 +1,54 @@
-from utils.openrouter_client import client
-from utils.chroma_db import store_documents, retrieve
 import time
 
-start = time.time()
+from config import LLM_MODEL
+from utils.openrouter_client import client
+from utils.chroma_db import retrieve, store_documents
 
-response = client.chat.completions.create(
-    ...
-)
 
-print(f"Research API Time: {time.time() - start:.2f} seconds")
+def research(topic: str) -> str:
+    """Return cached research for a topic or generate and persist a new report."""
+    topic = topic.strip()
+    if not topic:
+        raise ValueError("Topic cannot be empty.")
 
-def research(topic):
+    try:
+        cached = retrieve(topic)
+    except Exception as exc:
+        print(f"Research cache unavailable; generating fresh research ({exc}).")
+        cached = ""
 
-    # Check cache
-    old_data = retrieve(topic)
+    if cached.strip():
+        print("Research found in ChromaDB.")
+        return cached
 
-    if old_data.strip():
-        print("Research found in ChromaDB")
-        return old_data
+    prompt = f"""Research the following topic and write a clear, factual report.
 
-    print("Generating new research...")
-
-    prompt = f"""
-Topic:
-{topic}
-
-Write a detailed research report.
+Topic: {topic}
 
 Include:
+1. Introduction and key concepts
+2. Current developments (state the date/context; do not invent recent facts)
+3. Practical applications
+4. Advantages and limitations
+5. Future directions
+6. Conclusion
 
-1. Introduction
-2. Latest Information (2026)
-3. Applications
-4. Advantages
-5. Disadvantages
-6. Future Scope
-7. Conclusion
-
-Return proper Markdown.
+Use clear Markdown. Distinguish established facts from projections and avoid unsupported claims.
 """
-
+    start = time.time()
     response = client.chat.completions.create(
-        model="google/gemma-4-26b-a4b-it:free",
-        messages=[
-            {
-                "role": "user",
-                "content": prompt
-            }
-        ]
+        model=LLM_MODEL,
+        messages=[{"role": "user", "content": prompt}],
+        max_tokens=1800,
     )
+    report = response.choices[0].message.content or ""
+    if not report.strip():
+        raise RuntimeError("The research model returned an empty response.")
 
-    text = response.choices[0].message.content
+    try:
+        store_documents(topic, report)
+    except Exception as exc:
+        print(f"Could not save research cache: {exc}")
 
-    store_documents(topic, text)
-
-    return text
+    print(f"Research generation time: {time.time() - start:.2f} seconds")
+    return report
