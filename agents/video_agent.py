@@ -1,53 +1,55 @@
-import os
-import glob
-from moviepy import ImageClip, AudioFileClip, concatenate_videoclips
+from pathlib import Path
+
+from moviepy import AudioFileClip, ImageClip, concatenate_videoclips
 
 
-def create_video():
+def create_video() -> str:
+    image_dir = Path("assets/images")
+    audio_path = Path("output/voice.mp3")
+    output_path = Path("output/final_video.mp4")
 
-    image_folder = "assets/images"
-    audio_path = "output/voice.mp3"
+    if not audio_path.is_file():
+        raise FileNotFoundError("Voice audio is missing. Run the voice agent first.")
 
-    if not os.path.exists(audio_path):
-        print("Voice file not found!")
-        return
+    images = sorted(image_dir.glob("generated_*.jpg"))
+    if not images:
+        images = sorted(image_dir.glob("*.jpg"))
+    if not images:
+        raise FileNotFoundError("No .jpg scene images found in assets/images.")
 
-    images = sorted(glob.glob(os.path.join(image_folder, "*.jpg")))
-
-    if len(images) == 0:
-        print("No images found!")
-        return
-
-    audio = AudioFileClip(audio_path)
-
-    duration = audio.duration / len(images)
-
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    audio = AudioFileClip(str(audio_path))
     clips = []
 
-    for image in images:
+    try:
+        scene_duration = audio.duration / len(images)
+        for image_path in images:
+            clip = ImageClip(str(image_path)).with_duration(scene_duration)
+            # Fit each image to a vertical 9:16 frame without stretching it.
+            clip = clip.resized(height=1920)
+            if clip.w < 1080:
+                clip = clip.resized(width=1080)
+            clip = clip.cropped(
+                x_center=clip.w / 2,
+                y_center=clip.h / 2,
+                width=1080,
+                height=1920,
+            )
+            clips.append(clip)
 
-        clip = (
-            ImageClip(image)
-            .with_duration(duration)
-            .resized(height=1920)
+        video = concatenate_videoclips(clips, method="compose")
+        video = video.with_audio(audio)
+        video.write_videofile(
+            str(output_path),
+            fps=24,
+            codec="libx264",
+            audio_codec="aac",
         )
+        video.close()
+    finally:
+        audio.close()
+        for clip in clips:
+            clip.close()
 
-        clips.append(clip)
-
-    final_video = concatenate_videoclips(clips, method="compose")
-
-    final_video = final_video.with_audio(audio)
-
-    os.makedirs("output", exist_ok=True)
-
-    output_path = "output/final_video.mp4"
-
-    final_video.write_videofile(
-        output_path,
-        fps=24,
-        codec="libx264",
-        audio_codec="aac"
-    )
-
-    print("\nVideo Generated Successfully")
-    print(output_path)
+    print(f"Video generated: {output_path}")
+    return str(output_path)
