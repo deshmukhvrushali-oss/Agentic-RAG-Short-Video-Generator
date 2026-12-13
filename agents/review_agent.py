@@ -1,23 +1,21 @@
-import os
+from pathlib import Path
 
 
-def review():
-
-    files = [
-        "output/research.txt",
-        "output/script.txt",
-        "output/seo.txt",
-        "output/voice.mp3",
-        "output/final_video.mp4"
+def review() -> dict:
+    expected = [
+        Path("output/plan.txt"),
+        Path("output/research.txt"),
+        Path("output/script.txt"),
+        Path("output/seo.txt"),
+        Path("output/voice.mp3"),
+        Path("output/final_video.mp4"),
     ]
 
-    print("\nChecking Generated Files\n")
+    status = {str(path): path.is_file() and path.stat().st_size > 0 for path in expected}
+    for path, exists in status.items():
+        print(f"{'OK' if exists else 'MISSING'}: {path}")
 
-    for file in files:
-
-        if os.path.exists(file):
-            print(f"✓ {file}")
-        else:
-            print(f"✗ Missing: {file}")
-
-    print("\nProject Completed Successfully")
+    return {
+        "success": all(status.values()),
+        "files": status,
+    }
