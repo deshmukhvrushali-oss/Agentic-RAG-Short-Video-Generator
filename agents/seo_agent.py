@@ -1,37 +1,27 @@
+from config import LLM_MODEL
 from utils.openrouter_client import client
 
 
-def generate_seo(script):
+def generate_seo(script: str) -> str:
+    if not script.strip():
+        raise ValueError("Script cannot be empty.")
 
-    prompt = f"""
-You are an SEO Expert.
+    prompt = f"""Create YouTube Shorts metadata for this script.
 
-Using this video script generate:
+Return:
+1. One concise, accurate SEO-friendly title
+2. A short description
+3. 10-15 relevant search keywords
+4. 10-15 relevant hashtags
 
-1. SEO Optimized Title
+Do not claim a hashtag is trending unless verified.
 
-2. YouTube Description
-
-3. 15 SEO Keywords
-
-4. 15 Trending Hashtags
-
-Script:
-
+SCRIPT:
 {script}
-
-Use simple English.
 """
-
     response = client.chat.completions.create(
-        model="openai/gpt-oss-20b:free",
-        messages=[
-            {
-                "role": "user",
-                "content": prompt
-            }
-        ],
-        max_tokens=700
+        model=LLM_MODEL,
+        messages=[{"role": "user", "content": prompt}],
+        max_tokens=700,
     )
-
-    return response.choices[0].message.content
+    return response.choices[0].message.content or ""
