@@ -1,99 +1,33 @@
-from agents.planner_agent import plan
-from agents.research_agent import research
-from agents.script_agent import generate_script
-from agents.seo_agent import generate_seo
-from agents.image_agent import download_images
-from agents.voice_agent import generate_voice
-from agents.video_agent import create_video
-from agents.review_agent import review
-
+import argparse
 import os
 
-print("=" * 50)
-print("Agentic RAG Short Video Generator")
-print("=" * 50)
+from workflow.graph import start_workflow
 
-topic = input("Enter Topic: ")
 
-# Create output folder
-os.makedirs("output", exist_ok=True)
+def main():
+    parser = argparse.ArgumentParser(
+        description="Generate a narrated short video from a topic."
+    )
+    parser.add_argument("topic", nargs="?", help="Topic for the short video")
+    args = parser.parse_args()
 
-# ===========================
-# Planner Agent
-# ===========================
+    topic = (args.topic or input("Enter topic: ")).strip()
+    if not topic:
+        parser.error("A non-empty topic is required.")
 
-planner_output = plan(topic)
+    os.makedirs("output", exist_ok=True)
+    print("=" * 56)
+    print("Agentic RAG Short Video Generator")
+    print("=" * 56)
 
-with open("output/plan.txt", "w", encoding="utf-8") as f:
-    f.write(planner_output)
+    results = start_workflow(topic)
+    for name in ("plan", "research", "script", "seo"):
+        with open(f"output/{name}.txt", "w", encoding="utf-8") as file:
+            file.write(results[name] or "")
 
-print("\nPlanner Agent Completed\n")
-print(planner_output)
+    print("\nWorkflow finished. Review the output/ folder.")
+    print("Video:", results.get("video") or "Not generated")
 
-# ===========================
-# Research Agent
-# ===========================
 
-research_report = research(topic)
-
-with open("output/research.txt", "w", encoding="utf-8") as f:
-    f.write(research_report)
-
-print("✅ Research Completed")
-
-# ===========================
-# Script Agent
-# ===========================
-
-script = generate_script(research_report)
-
-with open("output/script.txt", "w", encoding="utf-8") as f:
-    f.write(script)
-
-print("✅ Script Completed")
-
-# ===========================
-# SEO Agent
-# ===========================
-
-seo = generate_seo(script)
-
-with open("output/seo.txt", "w", encoding="utf-8") as f:
-    f.write(seo)
-
-print("✅ SEO Completed")
-
-# ===========================
-# Image Agent
-# ===========================
-
-download_images(topic)
-
-print("✅ Images Downloaded")
-
-# ===========================
-# Voice Agent
-# ===========================
-
-voice_file = generate_voice(script)
-
-print("✅ Voice Saved:", voice_file)
-
-# ===========================
-# Video Agent
-# ===========================
-
-create_video()
-
-print("✅ Video Created")
-
-# ===========================
-# Review Agent
-# ===========================
-
-review()
-
-print("\n")
-print("=" * 50)
-print("PROJECT COMPLETED SUCCESSFULLY")
-print("=" * 50)
+if __name__ == "__main__":
+    main()
